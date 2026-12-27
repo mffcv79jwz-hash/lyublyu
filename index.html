@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>heart.PROTOCOL_v2.0 ♡</title>
+
+  <!-- Google Fonts: JetBrains Mono for crisp terminal & heart text -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root {
+      --bg-color: #ffffff;
+      --pink-primary: #ff4d94;
+      --pink-soft: #ff85b3;
+      --pink-deep: #e60067;
+      --pink-pale: #ffb3d1;
+      --status-green: #2eb872;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-color);
+      color: var(--pink-deep);
+      font-family: 'JetBrains Mono', monospace;
+      user-select: none;
+    }
+
+    /* Smooth screen transitions */
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: #ffffff;
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+
+    .screen.hidden-screen {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.98);
+    }
+
+    /* Blinking terminal cursor */
+    @keyframes blinkCursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .cursor-blink {
+      display: inline-block;
+      width: 8px;
+      height: 1.05em;
+      background-color: var(--pink-primary);
+      vertical-align: text-bottom;
+      margin-left: 3px;
+      animation: blinkCursor 0.8s infinite;
+    }
+
+    /* Gentle pulse on secret message button */
+    @keyframes btnGlow {
+      0%, 100% {
+        box-shadow: 0 4px 18px rgba(255, 77, 148, 0.22);
+      }
+      50% {
+        box-shadow: 0 6px 26px rgba(230, 0, 103, 0.36);
+      }
+    }
+
+    .secret-btn-ready {
+      animation: btnGlow 2.2s infinite ease-in-out;
+    }
+
+    /* Sticker subtle float */
+    @keyframes floatA {
+      0%, 100% { transform: translateY(0px) rotate(var(--rot, -6deg)); }
+      50% { transform: translateY(-7px) rotate(calc(var(--rot, -6deg) + 3deg)); }
+    }
+
+    @keyframes floatB {
+      0%, 100% { transform: translateY(0px) rotate(var(--rot, 6deg)); }
+      50% { transform: translateY(7px) rotate(calc(var(--rot, 6deg) - 3deg)); }
+    }
+
+    .sticker-a {
+      animation: floatA 4.6s infinite ease-in-out;
+    }
+
+    .sticker-b {
+      animation: floatB 5.1s infinite ease-in-out;
+    }
+
+    /* Heart stage container */
+    #heartStage {
+      position: relative;
+      width: min(94vw, 560px);
+      height: min(86vw, 500px);
+      transition: opacity 0.9s ease, transform 0.9s ease;
+    }
+
+    #heartStage.fading-out {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+
+    /* Subtle pulse once fully drawn */
+    @keyframes heartPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.028); }
+    }
+
+    #heartStage.holding {
+      animation: heartPulse 2.4s infinite ease-in-out;
+    }
+
+    /* Individual love phrase positioned along the heart curve */
+    .heart-word {
+      position: absolute;
+      transform: translate(-50%, -50%) scale(0.65);
+      opacity: 0;
+      white-space: nowrap;
+      line-height: 1;
+      pointer-events: none;
+      letter-spacing: -0.02em;
+      transition: opacity 0.28s ease-out, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+
+    .heart-word.drawn {
+      opacity: var(--target-opacity, 0.95);
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Shimmer on drawn words during hold */
+    @keyframes wordShimmer {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.18); }
+    }
+
+    .heart-word.shimmer {
+      animation: wordShimmer var(--shimmer-dur, 2.5s) infinite ease-in-out;
+      animation-delay: var(--shimmer-delay, 0s);
+    }
+
+    /* Floating click/tap sparkles */
+    .click-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 100;
+      will-change: transform, opacity;
+      transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.85s ease-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- ================= SCREEN 1: CLEAN TERMINAL INTRO ================= -->
+  <section id="screenTerminal" class="screen z-20 px-6 cursor-pointer">
+    <div class="w-full max-w-md flex flex-col items-start gap-5">
+      <!-- Typewriter lines container -->
+      <div id="terminalLines" class="text-[13px] sm:text-[15px] leading-relaxed w-full space-y-2 min-h-[108px]">
+        <!-- Lines typed dynamically via JS -->
+      </div>
+
+      <!-- Secret message button -->
+      <div id="btnWrapper" class="opacity-0 translate-y-2 transition-all duration-500 flex flex-col items-start gap-3 w-full">
+        <button
+          id="openSecretBtn"
+          type="button"
+          class="inline-flex items-center gap-2.5 px-6 py-3 rounded-lg bg-[#e60067] hover:bg-[#ff4d94] text-white font-semibold text-xs sm:text-sm tracking-wider uppercase border-2 border-[#ffb3d1] transition-colors duration-200 active:scale-95 cursor-pointer"
+        >
+          <span aria-hidden="true">🔒</span>
+          <span>СЕКРЕТНОЕ СООБЩЕНИЕ</span>
+        </button>
+
+        <p class="text-[11px] sm:text-xs text-[#ff85b3] tracking-wide">
+          (или просто нажми в любом месте)
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SCREEN 2: HEART DRAWING ANIMATION ================= -->
+  <section id="screenHeart" class="screen hidden-screen z-10 px-2 py-4">
+    <!-- Cute kawaii SVG stickers tucked neatly in the 4 corners -->
+
+    <!-- Top-Left: Hello Kitty -->
+    <div
+      class="sticker-a fixed top-3 left-3 sm:top-5 sm:left-6 w-14 h-14 sm:w-20 sm:h-20 pointer-events-none z-20 opacity-90"
+      style="--rot: -8deg;"
+    >
+      <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+        <path d="M24 48 L22 18 L48 34 Z" fill="#ffffff" stroke="#ff85b3" stroke-width="3.5" stroke-linejoin="round" />
+        <path d="M96 48 L98 18 L72 34 Z" fill="#ffffff" stroke="#ff85b3" stroke-width="3.5" stroke-linejoin="round" />
+        <ellipse cx="60" cy="64" rx="44" ry="34" fill="#ffffff" stroke="#ff85b3" stroke-width="3.5" />
+        <line x1="8" y1="60" x2="26" y2="62" stroke="#e60067" stroke-width="3" stroke-linecap="round" />
+        <line x1="6" y1="70" x2="25" y2="69" stroke="#e60067" stroke-width="3" stroke-linecap="round" />
+        <line x1="12" y1="79" x2="28" y2="75" stroke="#e60067" stroke-width="3" stroke-linecap="round" />
+        <line x1="112" y1="60" x2="94" y2="62" stroke="#e60067" stroke-width="3" stroke-linecap="round" />
+        <line x1="114" y1="70" x2="95" y2="69" stroke="#e60067" stroke-width="3" stroke-linecap="round" />
+        <line x1="108" y1="79" x2="92" y2="75" stroke="#e60067" stroke-width="3" stroke-linecap="round" />
+        <ellipse cx="42" cy="66" rx="4" ry="5.5" fill="#4a1f36" />
+        <ellipse cx="78" cy="66" rx="4" ry="5.5" fill="#4a1f36" />
+        <ellipse cx="60" cy="72" rx="5" ry="3.5" fill="#ffd166" stroke="#e60067" stroke-width="2" />
+        <ellipse cx="32" cy="74" rx="5.5" ry="3" fill="#ffb3d1" opacity="0.7" />
+        <ellipse cx="88" cy="74" rx="5.5" ry="3" fill="#ffb3d1" opacity="0.7" />
+        <g transform="translate(80,30) rotate(22)">
+          <ellipse cx="-11" cy="0" rx="11" ry="8" fill="#ff4d94" stroke="#ffffff" stroke-width="2.2" />
+          <ellipse cx="11" cy="0" rx="11" ry="8" fill="#ff4d94" stroke="#ffffff" stroke-width="2.2" />
+          <circle cx="0" cy="0" r="6" fill="#ff85b3" stroke="#ffffff" stroke-width="2.2" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- Top-Right: Kuromi -->
+    <div
+      class="sticker-b fixed top-3 right-3 sm:top-5 sm:right-6 w-14 h-14 sm:w-20 sm:h-20 pointer-events-none z-20 opacity-90"
+      style="--rot: 7deg;"
+    >
+      <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22 46 Q10 12 42 26 Z" fill="#3a2835" stroke="#ff85b3" stroke-width="2.5" stroke-linejoin="round" />
+        <circle cx="19" cy="18" r="6" fill="#ff4d94" />
+        <path d="M98 46 Q110 12 78 26 Z" fill="#3a2835" stroke="#ff85b3" stroke-width="2.5" stroke-linejoin="round" />
+        <circle cx="101" cy="18" r="6" fill="#ff4d94" />
+        <path d="M20 68 C20 34, 100 34, 100 68 C100 94, 80 100, 60 100 C40 100, 20 94, 20 68 Z" fill="#3a2835" stroke="#ff85b3" stroke-width="3" />
+        <ellipse cx="60" cy="71" rx="31" ry="23" fill="#ffffff" />
+        <circle cx="60" cy="40" r="7.5" fill="#ff4d94" />
+        <circle cx="57.5" cy="39.5" r="1.5" fill="#3a2835" />
+        <circle cx="62.5" cy="39.5" r="1.5" fill="#3a2835" />
+        <rect x="56.5" y="45" width="7" height="3.5" rx="1.5" fill="#ff4d94" />
+        <ellipse cx="46" cy="71" rx="3.8" ry="5" fill="#3a2835" />
+        <ellipse cx="74" cy="71" rx="3.8" ry="5" fill="#3a2835" />
+        <ellipse cx="60" cy="75" rx="3.2" ry="2.2" fill="#ff85b3" />
+        <path d="M55 81 Q60 85 65 81" fill="none" stroke="#3a2835" stroke-width="2.2" stroke-linecap="round" />
+        <ellipse cx="37" cy="77" rx="4.5" ry="2.5" fill="#ffb3d1" />
+        <ellipse cx="83" cy="77" rx="4.5" ry="2.5" fill="#ffb3d1" />
+      </svg>
+    </div>
+
+    <!-- Bottom-Left: My Melody -->
+    <div
+      class="sticker-b fixed bottom-3 left-3 sm:bottom-5 sm:left-6 w-14 h-14 sm:w-20 sm:h-20 pointer-events-none z-20 opacity-90"
+      style="--rot: -6deg;"
+    >
+      <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="36" cy="30" rx="11" ry="24" transform="rotate(-12 36 30)" fill="#ff85b3" stroke="#e60067" stroke-width="3" />
+        <ellipse cx="84" cy="32" rx="11" ry="24" transform="rotate(16 84 32)" fill="#ff85b3" stroke="#e60067" stroke-width="3" />
+        <ellipse cx="60" cy="68" rx="41" ry="32" fill="#ff85b3" stroke="#e60067" stroke-width="3" />
+        <ellipse cx="60" cy="72" rx="30" ry="22" fill="#ffffff" />
+        <ellipse cx="47" cy="71" rx="3.5" ry="5" fill="#4a1f36" />
+        <ellipse cx="73" cy="71" rx="3.5" ry="5" fill="#4a1f36" />
+        <ellipse cx="60" cy="76" rx="3.5" ry="2.5" fill="#ffd166" />
+        <path d="M56 82 Q60 85 64 82" fill="none" stroke="#4a1f36" stroke-width="2" stroke-linecap="round" />
+        <ellipse cx="38" cy="77" rx="4.5" ry="2.5" fill="#ffb3d1" />
+        <ellipse cx="82" cy="77" rx="4.5" ry="2.5" fill="#ffb3d1" />
+        <circle cx="80" cy="48" r="8" fill="#ffffff" stroke="#ff4d94" stroke-width="2" />
+        <circle cx="80" cy="48" r="3.5" fill="#ffd166" />
+      </svg>
+    </div>
+
+    <!-- Bottom-Right: Cinnamoroll -->
+    <div
+      class="sticker-a fixed bottom-3 right-3 sm:bottom-5 sm:right-6 w-14 h-14 sm:w-20 sm:h-20 pointer-events-none z-20 opacity-90"
+      style="--rot: 6deg;"
+    >
+      <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="22" cy="68" rx="18" ry="10" transform="rotate(-14 22 68)" fill="#ffffff" stroke="#ffb3d1" stroke-width="3" />
+        <ellipse cx="98" cy="68" rx="18" ry="10" transform="rotate(14 98 68)" fill="#ffffff" stroke="#ffb3d1" stroke-width="3" />
+        <ellipse cx="60" cy="64" rx="34" ry="25" fill="#ffffff" stroke="#ffb3d1" stroke-width="3" />
+        <ellipse cx="45" cy="66" rx="4" ry="5" fill="#5daeff" />
+        <ellipse cx="75" cy="66" rx="4" ry="5" fill="#5daeff" />
+        <ellipse cx="36" cy="73" rx="6" ry="3.2" fill="#ffb3d1" />
+        <ellipse cx="84" cy="73" rx="6" ry="3.2" fill="#ffb3d1" />
+        <path d="M55 70 Q57.5 73 60 70 Q62.5 73 65 70" fill="none" stroke="#5daeff" stroke-width="2.2" stroke-linecap="round" />
+        <g transform="translate(60,41) scale(0.7)">
+          <ellipse cx="-10" cy="0" rx="9" ry="6" fill="#ff85b3" />
+          <ellipse cx="10" cy="0" rx="9" ry="6" fill="#ff85b3" />
+          <circle cx="0" cy="0" r="4.5" fill="#ff4d94" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- Heart drawing stage -->
+    <div id="heartStage" aria-label="Сердце из признаний в любви"></div>
+
+    <!-- Subtle caption below the heart -->
+    <p class="mt-4 sm:mt-5 text-xs sm:text-sm text-[#e60067] font-semibold tracking-wider opacity-90">
+      для любимой Яси ♡
+    </p>
+  </section>
+
+  <script>
+    // Love phrases in many languages (matching the reference video)
+    const LOVE_PHRASES = [
+      'Я тебя люблю',
+      'Я тебе кохаю',
+      'Te amo',
+      'I love you',
+      'Ich liebe dich',
+      "Je t'aime",
+      'Seni seviyorum',
+      "Σ' αγαπώ",
+      'Anh yêu em',
+      'Eu te amo',
+      'Ti amo',
+      'Kocham cię',
+      'Jag älskar dig',
+      'Ik hou van jou',
+      'Aku cinta kamu',
+      '사랑해',
+      '我爱你',
+      '愛してる',
+      'ฉันรักเธอ',
+      'मैं तुमसे प्यार करता हूँ'
+    ];
+
+    // Pink / rose / deep magenta palette
+    const PINK_SHADES = [
+      '#e60067',
+      '#ff4d94',
+      '#ff2d85',
+      '#ff66a3',
+      '#d9045a',
+      '#ff85b3'
+    ];
+
+    // Clean terminal lines (NO mentions of names or characters)
+    const TERMINAL_SEQUENCE = [
+      { text: '[system] Initializing heart.PROTOCOL_v2.0...', color: '#ff4d94', weight: '600' },
+      { text: '[status] READY', color: '#2eb872', weight: '700' },
+      { text: '> Секретное сообщение', color: '#e60067', weight: '500' }
+    ];
+
+    const screenTerminal = document.getElementById('screenTerminal');
+    const screenHeart = document.getElementById('screenHeart');
+    const terminalLines = document.getElementById('terminalLines');
+    const btnWrapper = document.getElementById('btnWrapper');
+    const openSecretBtn = document.getElementById('openSecretBtn');
+    const heartStage = document.getElementById('heartStage');
+
+    let isHeartActive = false;
+    let sequenceTimers = [];
+
+    function clearSequenceTimers() {
+      sequenceTimers.forEach((id) => clearTimeout(id));
+      sequenceTimers = [];
+    }
+
+    // 1. Typewriter effect for Screen 1
+    function runTerminalTypewriter() {
+      terminalLines.innerHTML = '';
+      const cursor = document.createElement('span');
+      cursor.className = 'cursor-blink';
+
+      let lineIdx = 0;
+      let charIdx = 0;
+
+      function step() {
+        if (lineIdx >= TERMINAL_SEQUENCE.length) {
+          btnWrapper.classList.remove('opacity-0', 'translate-y-2');
+          openSecretBtn.classList.add('secret-btn-ready');
+          return;
+        }
+
+        const item = TERMINAL_SEQUENCE[lineIdx];
+        let lineEl = terminalLines.children[lineIdx];
+        if (!lineEl) {
+          lineEl = document.createElement('div');
+          lineEl.style.color = item.color;
+          lineEl.style.fontWeight = item.weight;
+          lineEl.className = 'break-words';
+          terminalLines.appendChild(lineEl);
+        }
+
+        lineEl.textContent = item.text.slice(0, charIdx + 1);
+        lineEl.appendChild(cursor);
+        charIdx++;
+
+        if (charIdx < item.text.length) {
+          setTimeout(step, 26 + Math.random() * 18);
+        } else {
+          lineIdx++;
+          charIdx = 0;
+          setTimeout(step, 320);
+        }
+      }
+
+      setTimeout(step, 250);
+    }
+
+    // 2. Parametric heart point (t = 0 is top center cleft, increasing t goes clockwise -> right lobe -> tip -> left lobe -> top cleft)
+    function getHeartPoint(t, scale = 1) {
+      const x = 16 * Math.pow(Math.sin(t), 3) * scale;
+      const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * scale;
+      return {
+        leftPct: 50 + (x / 17.6) * 44,
+        topPct: 46 - (y / 16.4) * 42
+      };
+    }
+
+    // 3. Build points ordered: OUTER OUTLINE clockwise first, then INNER LAYERS spiraling inward
+    function generateHeartDrawPoints() {
+      const isMobile = window.innerWidth < 520;
+      const layers = isMobile
+        ? [
+            { scale: 1.0, count: 28, fontSize: 10.5 },
+            { scale: 0.78, count: 22, fontSize: 9.8 },
+            { scale: 0.57, count: 16, fontSize: 9.2 },
+            { scale: 0.36, count: 11, fontSize: 8.8 },
+            { scale: 0.16, count: 5, fontSize: 8.4 }
+          ]
+        : [
+            { scale: 1.0, count: 32, fontSize: 12.2 },
+            { scale: 0.8, count: 26, fontSize: 11.4 },
+            { scale: 0.6, count: 19, fontSize: 10.6 },
+            { scale: 0.4, count: 13, fontSize: 10.0 },
+            { scale: 0.2, count: 6, fontSize: 9.4 }
+          ];
+
+      const points = [];
+      let phraseCounter = 0;
+
+      layers.forEach((layer, layerIdx) => {
+        for (let i = 0; i < layer.count; i++) {
+          // Trace clockwise starting from top center cleft (t = 0 -> 2*PI)
+          const t = (i / layer.count) * Math.PI * 2;
+          const pos = getHeartPoint(t, layer.scale);
+
+          points.push({
+            leftPct: pos.leftPct,
+            topPct: pos.topPct,
+            text: LOVE_PHRASES[phraseCounter % LOVE_PHRASES.length],
+            color: PINK_SHADES[phraseCounter % PINK_SHADES.length],
+            fontSize: layer.fontSize + (Math.random() - 0.5) * 1.1,
+            fontWeight: layerIdx === 0 ? 700 : Math.random() > 0.45 ? 600 : 500,
+            opacity: layerIdx === 0 ? 1 : 0.74 + Math.random() * 0.26,
+            isOuter: layerIdx === 0
+          });
+          phraseCounter++;
+        }
+      });
+
+      // Final tiny phrase right in the center
+      points.push({
+        leftPct: 50,
+        topPct: 48,
+        text: 'Я тебя люблю',
+        color: '#e60067',
+        fontSize: isMobile ? 9.5 : 11,
+        fontWeight: 700,
+        opacity: 1,
+        isOuter: false
+      });
+
+      return points;
+    }
+
+    // 4. Sequentially draw the heart, hold with pulse/shimmer, fade out, and loop
+    function playHeartAnimation() {
+      clearSequenceTimers();
+      heartStage.classList.remove('holding', 'fading-out');
+      heartStage.innerHTML = '';
+
+      const points = generateHeartDrawPoints();
+      const elements = [];
+
+      points.forEach((pt) => {
+        const span = document.createElement('span');
+        span.className = 'heart-word';
+        span.textContent = pt.text;
+        span.style.left = `${pt.leftPct}%`;
+        span.style.top = `${pt.topPct}%`;
+        span.style.color = pt.color;
+        span.style.fontSize = `${pt.fontSize}px`;
+        span.style.fontWeight = pt.fontWeight;
+        span.style.setProperty('--target-opacity', pt.opacity.toFixed(2));
+        span.style.setProperty('--shimmer-dur', `${2.2 + Math.random() * 2}s`);
+        span.style.setProperty('--shimmer-delay', `${Math.random() * 1.8}s`);
+        heartStage.appendChild(span);
+        elements.push({ el: span, isOuter: pt.isOuter });
+      });
+
+      let elapsed = 80;
+      elements.forEach(({ el, isOuter }) => {
+        const t = setTimeout(() => {
+          el.classList.add('drawn');
+        }, elapsed);
+        sequenceTimers.push(t);
+        // Slightly more deliberate pacing for outer outline, quicker fill for inner layers
+        elapsed += isOuter ? 75 : 48;
+      });
+
+      // Hold once fully drawn with subtle pulse & shimmer
+      const holdTimer = setTimeout(() => {
+        heartStage.classList.add('holding');
+        elements.forEach(({ el }) => el.classList.add('shimmer'));
+      }, elapsed + 220);
+      sequenceTimers.push(holdTimer);
+
+      // Graceful fade out
+      const fadeTimer = setTimeout(() => {
+        heartStage.classList.remove('holding');
+        heartStage.classList.add('fading-out');
+      }, elapsed + 4400);
+      sequenceTimers.push(fadeTimer);
+
+      // Loop drawing animation again
+      const loopTimer = setTimeout(() => {
+        if (isHeartActive) {
+          playHeartAnimation();
+        }
+      }, elapsed + 5450);
+      sequenceTimers.push(loopTimer);
+    }
+
+    // Transition from Screen 1 to Screen 2
+    function openHeartScreen() {
+      if (isHeartActive) return;
+      isHeartActive = true;
+
+      screenTerminal.classList.add('hidden-screen');
+      setTimeout(() => {
+        screenHeart.classList.remove('hidden-screen');
+        playHeartAnimation();
+      }, 300);
+    }
+
+    // Cute floating pink hearts & sparkles on click/tap
+    function spawnParticles(x, y) {
+      const icons = ['♡', '♥', '✦', '✧', '✿'];
+      const count = 7;
+
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('span');
+        p.className = 'click-particle';
+        p.textContent = icons[Math.floor(Math.random() * icons.length)];
+        p.style.left = `${x}px`;
+        p.style.top = `${y}px`;
+        p.style.color = PINK_SHADES[Math.floor(Math.random() * PINK_SHADES.length)];
+        p.style.fontSize = `${13 + Math.random() * 11}px`;
+
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+        const dist = 42 + Math.random() * 52;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist - 14;
+
+        document.body.appendChild(p);
+
+        requestAnimationFrame(() => {
+          p.style.transform = `translate(${dx}px, ${dy}px) scale(1.2) rotate(${(Math.random() - 0.5) * 50}deg)`;
+          p.style.opacity = '0';
+        });
+
+        setTimeout(() => p.remove(), 900);
+      }
+    }
+
+    // Event listeners
+    openSecretBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      spawnParticles(e.clientX, e.clientY);
+      openHeartScreen();
+    });
+
+    screenTerminal.addEventListener('click', (e) => {
+      spawnParticles(e.clientX, e.clientY);
+      openHeartScreen();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (isHeartActive) {
+        spawnParticles(e.clientX, e.clientY);
+      }
+    });
+
+    document.addEventListener(
+      'touchstart',
+      (e) => {
+        if (isHeartActive && e.touches && e.touches[0]) {
+          spawnParticles(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      },
+      { passive: true }
+    );
+
+    // Start typewriter on load
+    window.addEventListener('DOMContentLoaded', () => {
+      runTerminalTypewriter();
+    });
+  </script>
+</body>
+</html>
